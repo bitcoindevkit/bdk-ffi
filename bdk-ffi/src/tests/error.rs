@@ -673,3 +673,42 @@ fn test_error_txid_parse() {
         assert_eq!(error.to_string(), expected_message);
     }
 }
+
+#[test]
+fn test_error_cbf() {
+    use crate::error::CbfError;
+    use bdk_kyoto::bip157::error::FetchBlockError;
+
+    let cases = vec![
+        (CbfError::NodeStopped, "the node is no longer running"),
+        (
+            CbfError::UnknownBlockHash,
+            "the block hash is not a member of the chain of most work",
+        ),
+        (
+            CbfError::InvalidWitnessCommitment,
+            "the block witness data does not match the coinbase commitment",
+        ),
+    ];
+
+    for (error, expected_message) in cases {
+        assert_eq!(error.to_string(), expected_message);
+    }
+
+    assert!(matches!(
+        CbfError::from(FetchBlockError::SendError),
+        CbfError::NodeStopped
+    ));
+    assert!(matches!(
+        CbfError::from(FetchBlockError::RecvError),
+        CbfError::NodeStopped
+    ));
+    assert!(matches!(
+        CbfError::from(FetchBlockError::UnknownHash),
+        CbfError::UnknownBlockHash
+    ));
+    assert!(matches!(
+        CbfError::from(FetchBlockError::InvalidWitnessCommitment),
+        CbfError::InvalidWitnessCommitment
+    ));
+}

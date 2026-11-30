@@ -182,6 +182,12 @@ pub enum CannotConnectError {
 pub enum CbfError {
     #[error("the node is no longer running")]
     NodeStopped,
+
+    #[error("the block hash is not a member of the chain of most work")]
+    UnknownBlockHash,
+
+    #[error("the block witness data does not match the coinbase commitment")]
+    InvalidWitnessCommitment,
 }
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -1851,5 +1857,17 @@ impl From<BdkEncodeError> for TransactionError {
 impl From<bdk_kyoto::bip157::ClientError> for CbfError {
     fn from(_value: bdk_kyoto::bip157::ClientError) -> Self {
         CbfError::NodeStopped
+    }
+}
+
+impl From<bdk_kyoto::bip157::error::FetchBlockError> for CbfError {
+    fn from(value: bdk_kyoto::bip157::error::FetchBlockError) -> Self {
+        use bdk_kyoto::bip157::error::FetchBlockError;
+
+        match value {
+            FetchBlockError::SendError | FetchBlockError::RecvError => CbfError::NodeStopped,
+            FetchBlockError::UnknownHash => CbfError::UnknownBlockHash,
+            FetchBlockError::InvalidWitnessCommitment => CbfError::InvalidWitnessCommitment,
+        }
     }
 }
