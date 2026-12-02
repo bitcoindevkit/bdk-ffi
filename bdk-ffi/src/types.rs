@@ -71,6 +71,7 @@ pub enum WordCount {
 
 /// Represents the observed position of some chain data.
 #[derive(Debug, uniffi::Enum, Clone)]
+#[uniffi::export(Debug)]
 pub enum ChainPosition {
     /// The chain data is confirmed as it is anchored in the best chain by `A`.
     Confirmed {
@@ -112,6 +113,7 @@ impl From<BdkChainPosition<BdkConfirmationBlockTime>> for ChainPosition {
 
 /// Represents the confirmation block and time of a transaction.
 #[derive(Debug, Clone, PartialEq, Eq, std::hash::Hash, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ConfirmationBlockTime {
     /// The anchor block.
     pub block_id: BlockId,
@@ -141,7 +143,8 @@ impl From<ConfirmationBlockTime> for BdkConfirmationBlockTime {
 // cannot expose tuples or generics. Pass multiple records for a transaction with multiple anchors.
 /// A transaction id with one of its confirmation anchors, used to prefill an Electrum client's
 /// anchor cache (see `ElectrumClient::populate_anchor_cache`).
-#[derive(Clone, uniffi::Record)]
+#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TxAnchor {
     /// The id of the anchored transaction.
     pub txid: Arc<Txid>,
@@ -151,6 +154,7 @@ pub struct TxAnchor {
 
 /// A reference to a block in the canonical chain.
 #[derive(Debug, Clone, PartialEq, Eq, std::hash::Hash, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct BlockId {
     /// The height of the block.
     pub height: u32,
@@ -177,7 +181,8 @@ impl From<BlockId> for BdkBlockId {
 }
 
 /// A transaction that is deemed to be part of the canonical history.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct CanonicalTx {
     /// The transaction.
     pub transaction: Arc<Transaction>,
@@ -195,7 +200,8 @@ impl From<BdkCanonicalTx<'_, Arc<BdkTransaction>, BdkConfirmationBlockTime>> for
 }
 
 /// A bitcoin script and associated amount.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ScriptAmount {
     /// The underlying script.
     pub script: Arc<Script>,
@@ -204,7 +210,8 @@ pub struct ScriptAmount {
 }
 
 /// A derived address and the index it was found at.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct AddressInfo {
     /// Child index of this address
     pub index: u32,
@@ -241,7 +248,8 @@ impl Display for WalletKeychain {
 }
 
 /// Balance, differentiated into various categories.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Balance {
     /// All coinbase outputs not yet matured
     pub immature: Arc<Amount>,
@@ -274,7 +282,8 @@ impl From<BdkBalance> for Balance {
 }
 
 /// An unspent output owned by a [`Wallet`].
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct LocalOutput {
     /// Reference to a transaction output
     pub outpoint: OutPoint,
@@ -406,7 +415,8 @@ impl FullScanRequestBuilder {
 pub struct Update(pub(crate) BdkUpdate);
 
 /// The total value sent and received.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct SentAndReceivedValues {
     /// Amount sent in the transaction.
     pub sent: Arc<Amount>,
@@ -415,7 +425,8 @@ pub struct SentAndReceivedValues {
 }
 
 /// The keychain kind and the index in that keychain.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct KeychainAndIndex {
     /// Type of keychains.
     pub keychain: KeychainKind,
@@ -458,6 +469,7 @@ impl Policy {
 }
 
 #[derive(Debug, Clone, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum SatisfiableItem {
     EcdsaSignature {
         key: PkOrF,
@@ -779,6 +791,7 @@ impl From<BdkWalletEvent> for WalletEvent {
 }
 
 #[derive(Debug, Clone, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum PkOrF {
     Pubkey { value: String },
     XOnlyPubkey { value: String },
@@ -802,6 +815,7 @@ impl From<BdkPkOrF> for PkOrF {
 }
 
 #[derive(Debug, Clone, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum LockTime {
     Blocks { height: u32 },
     Seconds { consensus_time: u32 },
@@ -834,6 +848,7 @@ impl TryFrom<&LockTime> for BdkLockTime {
 }
 
 #[derive(Debug, Clone, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum Satisfaction {
     Partial {
         n: u64,
@@ -914,6 +929,7 @@ impl From<BdkSatisfaction> for Satisfaction {
 
 /// An extra condition that must be satisfied but that is out of control of the user
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Condition {
     /// Optional CheckSequenceVerify condition
     pub csv: Option<u32>,
@@ -932,6 +948,7 @@ impl From<BdkCondition> for Condition {
 
 /// The finalization status of a single PSBT input.
 #[derive(Debug, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum FinalizeInputOutcome {
     /// The input was already finalized before this call.
     AlreadyFinalized,
@@ -966,6 +983,7 @@ impl From<BdkFinalizeInputOutcome> for FinalizeInputOutcome {
 
 /// The outcome of a PSBT finalization attempt.
 #[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct FinalizePsbtOutcome {
     /// Whether all inputs are finalized after this call.
     pub is_finalized: bool,
@@ -994,7 +1012,8 @@ impl From<BdkFinalizePsbtOutcome> for FinalizePsbtOutcome {
 ///
 /// Adjust the behavior of our software signers and the way a transaction is finalized.
 #[allow(deprecated)]
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct SignOptions {
     /// Whether the signer should trust the `witness_utxo`, if the `non_witness_utxo` hasn't been
     /// provided
@@ -1053,6 +1072,7 @@ impl From<SignOptions> for BdkSignOptions {
 
 /// Transaction confirmation metadata.
 #[derive(uniffi::Record, Debug)]
+#[uniffi::export(Debug)]
 pub struct TxStatus {
     /// Is the transaction in a block.
     pub confirmed: bool,
@@ -1076,6 +1096,7 @@ impl From<BdkTxStatus> for TxStatus {
 }
 
 #[derive(uniffi::Record, Debug)]
+#[uniffi::export(Debug)]
 pub struct MerkleProof {
     pub block_height: u32,
     pub merkle: Vec<Arc<Txid>>,
@@ -1097,6 +1118,7 @@ impl From<BdkMerkleProof> for MerkleProof {
 }
 
 #[derive(uniffi::Record, Debug)]
+#[uniffi::export(Debug)]
 pub struct OutputStatus {
     pub spent: bool,
     pub txid: Option<Arc<Txid>>,
@@ -1117,6 +1139,7 @@ impl From<BdkOutputStatus> for OutputStatus {
 
 /// Bitcoin transaction metadata.
 #[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Tx {
     /// The transaction identifier.
     pub txid: Arc<Txid>,
@@ -1150,7 +1173,8 @@ impl From<BdkTx> for Tx {
 
 /// This type replaces the Rust tuple `(tx, last_seen)` used in the Wallet::apply_unconfirmed_txs` method,
 /// where `last_seen` is the timestamp of when the transaction `tx` was last seen in the mempool.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct UnconfirmedTx {
     pub tx: Arc<Transaction>,
     pub last_seen: u64,
@@ -1159,7 +1183,8 @@ pub struct UnconfirmedTx {
 /// This type replaces the Rust tuple `(txid, evicted_at)` used in the Wallet::apply_evicted_txs` method,
 /// where `evicted_at` is the timestamp of when the transaction `txid` was evicted from the mempool.
 /// Transactions may be evicted for paying a low fee rate or having invalid scripts.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct EvictedTx {
     pub txid: Arc<Txid>,
     pub evicted_at: u64,
@@ -1167,6 +1192,7 @@ pub struct EvictedTx {
 
 /// Mapping of descriptors to their last revealed index.
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct IndexerChangeSet {
     pub last_revealed: HashMap<Arc<DescriptorId>, u32>,
 }
@@ -1205,6 +1231,7 @@ impl Default for IndexerChangeSet {
 
 /// The hash added or removed at the given height.
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ChainChange {
     /// Effected height
     pub height: u32,
@@ -1214,6 +1241,7 @@ pub struct ChainChange {
 
 /// Changes to the local chain
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct LocalChainChangeSet {
     pub changes: Vec<ChainChange>,
 }
@@ -1249,12 +1277,14 @@ impl Default for LocalChainChangeSet {
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Anchor {
     pub confirmation_block_time: ConfirmationBlockTime,
     pub txid: Arc<Txid>,
 }
 
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TxGraphChangeSet {
     pub txs: Vec<Arc<Transaction>>,
     pub txouts: HashMap<Arc<HashableOutPoint>, TxOut>,
@@ -1603,6 +1633,7 @@ impl From<bdk_wallet::ChangeSet> for ChangeSet {
 
 /// Details about a transaction affecting the wallet (relevant and canonical).
 #[derive(uniffi::Record, Debug, Clone)]
+#[uniffi::export(Debug)]
 pub struct TxDetails {
     /// The transaction id.
     pub txid: Arc<Txid>,
