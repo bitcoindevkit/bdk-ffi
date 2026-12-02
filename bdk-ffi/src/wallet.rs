@@ -49,6 +49,7 @@ pub struct Wallet {
 
 /// Parameters for `Wallet` creation.
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct CreateParams {
     /// Use a custom `genesis_hash`.
     pub genesis_hash: Option<Arc<BlockHash>>,
@@ -82,6 +83,7 @@ impl CreateParams {
 
 /// Parameters for `Wallet` loading.
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct LoadParams {
     /// Checks that the given network matches the one loaded from persistence.
     pub check_network: Option<Network>,
