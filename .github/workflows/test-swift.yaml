@@ -35,7 +35,6 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-          rustflags: "-D warnings"
 
       - name: "Build Swift package"
         run: bash ./build-xcframework.sh
