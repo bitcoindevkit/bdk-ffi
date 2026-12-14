@@ -86,7 +86,6 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-          rustflags: "-D warnings"
 
       # All Android targets are cross-compiled from this single Linux runner using the NDK
       - name: "Build native libraries and Kotlin bindings"

@@ -33,7 +33,6 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-          rustflags: "-D warnings"
 
       - name: "Check Cargo.lock"
         run: |
@@ -64,7 +63,6 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
-          rustflags: "-D warnings"
           components: clippy, rustfmt
 
       - name: "Check fmt"
