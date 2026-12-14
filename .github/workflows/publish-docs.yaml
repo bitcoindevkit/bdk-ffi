@@ -40,6 +40,7 @@ jobs:
         uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           cache: false
+          build-warnings: warn
 
       - name: "Build docs"
         run: bash scripts/build-docs.sh
