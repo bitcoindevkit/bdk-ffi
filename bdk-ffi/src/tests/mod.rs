@@ -3,4 +3,5 @@ mod descriptor;
 mod error;
 mod keys;
 mod tx_builder;
+mod types;
 mod wallet;

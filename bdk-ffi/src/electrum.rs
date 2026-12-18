@@ -262,7 +262,8 @@ impl ElectrumClient {
 }
 
 /// Response to an ElectrumClient.server_features request.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ServerFeaturesRes {
     /// Server version reported.
     pub server_version: String,
@@ -303,7 +304,8 @@ impl TryFrom<BdkServerFeaturesRes> for ServerFeaturesRes {
 }
 
 /// Notification of a new block header.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct HeaderNotification {
     /// New block height.
     pub height: u64,

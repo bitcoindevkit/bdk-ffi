@@ -28,6 +28,7 @@ pub(crate) enum PersistenceType {
 /// `PreV1WalletKeychain` represents a structure that holds the keychain details
 /// and metadata required for managing a wallet's keys.
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct PreV1WalletKeychain {
     /// The name of the wallet keychains, "External" or "Internal".
     pub keychain: KeychainKind,
