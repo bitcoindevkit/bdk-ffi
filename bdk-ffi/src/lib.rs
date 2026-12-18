@@ -19,3 +19,13 @@ use crate::bitcoin::FeeRate;
 use crate::bitcoin::OutPoint;
 
 uniffi::setup_scaffolding!("bdk");
+
+/// Lock a mutex even if a previous holder panicked.
+///
+/// uniffi turns panics into exceptions the caller can catch, so a poisoned mutex would otherwise
+/// make every later call on the same object panic as well.
+pub(crate) fn lock<T>(mutex: &std::sync::Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
