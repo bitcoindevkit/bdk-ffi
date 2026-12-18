@@ -1449,7 +1449,7 @@ impl Psbt {
 
     /// Serialize the PSBT into a base64-encoded string.
     pub fn serialize(&self) -> String {
-        let psbt = self.0.lock().unwrap().clone();
+        let psbt = crate::lock(&self.0).clone();
         psbt.to_string()
     }
 
@@ -1461,7 +1461,7 @@ impl Psbt {
     /// that was extracted. These can be extracted from the Errors in order to recover.
     /// See the error documentation for info on the variants. In general, it covers large fees.
     pub fn extract_tx(&self) -> Result<Arc<Transaction>, ExtractTxError> {
-        let tx: BdkTransaction = self.0.lock().unwrap().clone().extract_tx()?;
+        let tx: BdkTransaction = crate::lock(&self.0).clone().extract_tx()?;
         let transaction: Transaction = tx.into();
         Ok(Arc::new(transaction))
     }
@@ -1475,10 +1475,7 @@ impl Psbt {
         &self,
         max_fee_rate: Arc<FeeRate>,
     ) -> Result<Arc<Transaction>, ExtractTxError> {
-        let tx: BdkTransaction = self
-            .0
-            .lock()
-            .unwrap()
+        let tx: BdkTransaction = crate::lock(&self.0)
             .clone()
             .extract_tx_with_fee_rate_limit(max_fee_rate.0)?;
         let transaction: Transaction = tx.into();
@@ -1489,12 +1486,7 @@ impl Psbt {
     ///
     /// This can result in a transaction with absurdly high fees. Use with caution.
     pub fn extract_tx_unchecked_fee_rate(&self) -> Arc<Transaction> {
-        let tx: BdkTransaction = self
-            .0
-            .lock()
-            .unwrap()
-            .clone()
-            .extract_tx_unchecked_fee_rate();
+        let tx: BdkTransaction = crate::lock(&self.0).clone().extract_tx_unchecked_fee_rate();
         Arc::new(tx.into())
     }
 
@@ -1509,9 +1501,7 @@ impl Psbt {
     /// - `NegativeFee` if calculated value is negative.
     /// - `FeeOverflow` if an integer overflow occurs.
     pub fn fee(&self) -> Result<u64, PsbtError> {
-        self.0
-            .lock()
-            .unwrap()
+        crate::lock(&self.0)
             .fee()
             .map(|fee| fee.to_sat())
             .map_err(PsbtError::from)
@@ -1521,8 +1511,8 @@ impl Psbt {
     ///
     /// In accordance with BIP 174 this function is commutative i.e., `A.combine(B) == B.combine(A)`
     pub fn combine(&self, other: Arc<Psbt>) -> Result<Arc<Psbt>, PsbtError> {
-        let mut original_psbt = self.0.lock().unwrap().clone();
-        let other_psbt = other.0.lock().unwrap().clone();
+        let mut original_psbt = crate::lock(&self.0).clone();
+        let other_psbt = crate::lock(&other.0).clone();
         original_psbt.combine(other_psbt)?;
         Ok(Arc::new(Psbt(Mutex::new(original_psbt))))
     }
@@ -1532,7 +1522,7 @@ impl Psbt {
     /// whether the finalization was successful or not.
     pub fn finalize(&self) -> FinalizedPsbtResult {
         let curve = Secp256k1::verification_only();
-        let finalized = self.0.lock().unwrap().clone().finalize(&curve);
+        let finalized = crate::lock(&self.0).clone().finalize(&curve);
         match finalized {
             Ok(psbt) => FinalizedPsbtResult {
                 psbt: Arc::new(psbt.into()),
@@ -1554,33 +1544,33 @@ impl Psbt {
     pub fn write_to_file(&self, path: String) -> Result<(), PsbtError> {
         let file = File::create_new(path)?;
         let mut writer = BufWriter::new(file);
-        let psbt = self.0.lock().unwrap();
+        let psbt = crate::lock(&self.0);
         psbt.serialize_to_writer(&mut writer)?;
         Ok(())
     }
 
     /// Serializes the PSBT into a JSON string representation.
     pub fn json_serialize(&self) -> String {
-        let psbt = self.0.lock().unwrap();
+        let psbt = crate::lock(&self.0);
         serde_json::to_string(psbt.deref()).unwrap()
     }
 
     /// Returns the spending utxo for this PSBT's input at `input_index`.
     pub fn spend_utxo(&self, input_index: u64) -> String {
-        let psbt = self.0.lock().unwrap();
+        let psbt = crate::lock(&self.0);
         let utxo = psbt.spend_utxo(input_index as usize).unwrap();
         serde_json::to_string(&utxo).unwrap()
     }
 
     /// The corresponding key-value map for each input in the unsigned transaction.
     pub fn input(&self) -> Vec<Input> {
-        let psbt = self.0.lock().unwrap();
+        let psbt = crate::lock(&self.0);
         psbt.inputs.iter().map(|input| input.into()).collect()
     }
 
     /// The corresponding key-value map for each output in the unsigned transaction.
     pub fn output(&self) -> Vec<Output> {
-        let psbt = self.0.lock().unwrap();
+        let psbt = crate::lock(&self.0);
         psbt.outputs.iter().map(|o| o.into()).collect()
     }
 
@@ -1610,7 +1600,7 @@ impl Psbt {
         }
         let keys = KeyMapWrapper::from(key_map);
 
-        let mut psbt = self.0.lock().unwrap();
+        let mut psbt = crate::lock(&self.0);
         let secp = Secp256k1::new();
         let (used, errors) = match psbt.sign(&keys, &secp) {
             Ok(used) => (used, Default::default()),
@@ -1647,7 +1637,7 @@ impl From<BdkPsbt> for Psbt {
 
 impl Display for Psbt {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
-        write!(f, "{}", self.0.lock().unwrap())
+        write!(f, "{}", crate::lock(&self.0))
     }
 }
 
