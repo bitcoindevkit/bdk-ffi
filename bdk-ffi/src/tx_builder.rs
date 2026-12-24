@@ -27,12 +27,19 @@ use std::sync::Arc;
 
 type ChangeSpendPolicy = bdk_wallet::ChangeSpendPolicy;
 
+/// An output requested through `TxBuilder::add_recipient`, `TxBuilder::set_recipients` or `TxBuilder::add_data`.
+#[derive(Clone, Debug, PartialEq)]
+enum RequestedOutput {
+    Recipient(BdkScriptBuf, BdkAmount),
+    Data(Vec<u8>),
+}
+
 /// A `TxBuilder` is created by calling `build_tx` on a wallet. After assigning it, you set options on it until finally
 /// calling `finish` to consume the builder and generate the transaction.
 #[derive(Clone, uniffi::Object)]
 pub struct TxBuilder {
     add_global_xpubs: bool,
-    recipients: Vec<(BdkScriptBuf, BdkAmount)>,
+    outputs: Vec<RequestedOutput>,
     utxos: Vec<BdkOutPoint>,
     unspendable: Vec<BdkOutPoint>,
     internal_policy_path: Option<BTreeMap<String, Vec<usize>>>,
@@ -44,7 +51,6 @@ pub struct TxBuilder {
     drain_wallet: bool,
     drain_to: Option<BdkScriptBuf>,
     sequence: Option<u32>,
-    data: Vec<Vec<u8>>,
     current_height: Option<u32>,
     locktime: Option<LockTime>,
     allow_dust: bool,
@@ -65,7 +71,7 @@ impl TxBuilder {
     pub fn new() -> Self {
         TxBuilder {
             add_global_xpubs: false,
-            recipients: Vec::new(),
+            outputs: Vec::new(),
             utxos: Vec::new(),
             unspendable: Vec::new(),
             internal_policy_path: None,
@@ -77,7 +83,6 @@ impl TxBuilder {
             drain_wallet: false,
             drain_to: None,
             sequence: None,
-            data: Vec::new(),
             current_height: None,
             locktime: None,
             allow_dust: false,
@@ -134,23 +139,27 @@ impl TxBuilder {
 
     /// Add a recipient to the internal list of recipients.
     pub fn add_recipient(&self, script: &Script, amount: Arc<Amount>) -> Arc<Self> {
-        let mut recipients: Vec<(BdkScriptBuf, BdkAmount)> = self.recipients.clone();
-        recipients.append(&mut vec![(script.0.clone(), amount.0)]);
+        let mut outputs = self.outputs.clone();
+        outputs.push(RequestedOutput::Recipient(script.0.clone(), amount.0));
 
         Arc::new(TxBuilder {
-            recipients,
+            outputs,
             ..self.clone()
         })
     }
 
     /// Replace the recipients already added with a new list of recipients.
+    ///
+    /// Outputs added with `TxBuilder::add_data` are kept.
     pub fn set_recipients(&self, recipients: Vec<ScriptAmount>) -> Arc<Self> {
-        let recipients = recipients
-            .iter()
-            .map(|script_amount| (script_amount.script.0.clone(), script_amount.amount.0)) //;
-            .collect();
+        let mut outputs = self.outputs.clone();
+        outputs.retain(|output| matches!(output, RequestedOutput::Data(_)));
+        outputs.extend(recipients.iter().map(|script_amount| {
+            RequestedOutput::Recipient(script_amount.script.0.clone(), script_amount.amount.0)
+        }));
+
         Arc::new(TxBuilder {
-            recipients,
+            outputs,
             ..self.clone()
         })
     }
@@ -335,11 +344,11 @@ impl TxBuilder {
     /// Each call adds a separate `OP_RETURN` output; repeated calls do not replace the payloads
     /// added by previous calls.
     pub fn add_data(&self, data: Vec<u8>) -> Arc<Self> {
-        let mut new_data: Vec<Vec<u8>> = self.data.clone();
-        new_data.push(data);
+        let mut outputs = self.outputs.clone();
+        outputs.push(RequestedOutput::Data(data));
 
         Arc::new(TxBuilder {
-            data: new_data,
+            outputs,
             ..self.clone()
         })
     }
@@ -606,8 +615,16 @@ impl TxBuilder {
         if self.add_global_xpubs {
             tx_builder.add_global_xpubs();
         }
-        for (script, amount) in &self.recipients {
-            tx_builder.add_recipient(script.clone(), *amount);
+        for output in &self.outputs {
+            match output {
+                RequestedOutput::Recipient(script, amount) => {
+                    tx_builder.add_recipient(script.clone(), *amount);
+                }
+                RequestedOutput::Data(data) => {
+                    let push_bytes = PushBytesBuf::try_from(data.clone())?;
+                    tx_builder.add_data(&push_bytes);
+                }
+            }
         }
         if let Some(policy_path) = &self.external_policy_path {
             tx_builder.policy_path(policy_path.clone(), KeychainKind::External);
@@ -641,10 +658,6 @@ impl TxBuilder {
         }
         if let Some(sequence) = self.sequence {
             tx_builder.set_exact_sequence(Sequence(sequence));
-        }
-        for data in &self.data {
-            let push_bytes = PushBytesBuf::try_from(data.clone())?;
-            tx_builder.add_data(&push_bytes);
         }
         if let Some(height) = self.current_height {
             let height = BdkHeight::from_consensus(height)
@@ -914,7 +927,7 @@ fn parse_sighash_type(sighash: &str) -> Result<BdkPsbtSighashType, SighashParseE
 
 #[cfg(test)]
 mod tests {
-    use super::{CoinSelectionAlgorithm, TxBuilder};
+    use super::{CoinSelectionAlgorithm, RequestedOutput, TxBuilder};
     use crate::bitcoin::{Amount, FeeRate};
     use std::sync::Arc;
 
@@ -955,14 +968,26 @@ mod tests {
     fn tx_builder_add_data_preserves_every_payload() {
         let tx_builder = TxBuilder::new().add_data(vec![0x01]).add_data(vec![0x02]);
 
-        assert_eq!(tx_builder.data, vec![vec![0x01], vec![0x02]]);
+        assert_eq!(
+            tx_builder.outputs,
+            vec![
+                RequestedOutput::Data(vec![0x01]),
+                RequestedOutput::Data(vec![0x02])
+            ]
+        );
     }
 
     #[test]
     fn tx_builder_add_data_keeps_duplicate_payloads() {
         let tx_builder = TxBuilder::new().add_data(vec![0x01]).add_data(vec![0x01]);
 
-        assert_eq!(tx_builder.data, vec![vec![0x01], vec![0x01]]);
+        assert_eq!(
+            tx_builder.outputs,
+            vec![
+                RequestedOutput::Data(vec![0x01]),
+                RequestedOutput::Data(vec![0x01])
+            ]
+        );
     }
 
     #[test]
