@@ -3,8 +3,8 @@ use crate::descriptor::Descriptor;
 use crate::error::{CreateTxError, LoadWithPersistError};
 use crate::signer::SignersContainer;
 use crate::store::Persister;
-use crate::tx_builder::{BumpFeeTxBuilder, TxBuilder};
-use crate::types::{UnconfirmedTx, Update};
+use crate::tx_builder::{BumpFeeTxBuilder, TxBuilder, TxOrdering};
+use crate::types::{ScriptAmount, UnconfirmedTx, Update};
 use crate::wallet::{CreateParams, LoadParams, Wallet};
 
 use bdk_wallet::bitcoin::Amount as BdkAmount;
@@ -668,4 +668,84 @@ fn test_add_data_with_empty_payload_creates_an_op_return_output() {
         .collect();
 
     assert_eq!(payloads, ["6a00"]);
+}
+
+#[test]
+fn test_untouched_ordering_keeps_call_order_of_data_and_recipients() {
+    let wallet = Arc::new(funded_wallet());
+    let script = wallet
+        .next_unused_address(KeychainKind::External)
+        .address
+        .script_pubkey();
+    let recipient = script.0.to_hex_string();
+
+    let psbt = TxBuilder::new()
+        .add_data(vec![0xaa])
+        .add_recipient(&script, Arc::new(Amount::from_sat(10_000)))
+        .add_data(vec![0xbb])
+        .add_recipient(&script, Arc::new(Amount::from_sat(20_000)))
+        .ordering(TxOrdering::Untouched)
+        .finish(&wallet)
+        .unwrap();
+
+    let locked = psbt.0.lock().unwrap();
+    let outputs: Vec<(String, u64)> = locked
+        .unsigned_tx
+        .output
+        .iter()
+        .map(|txout| (txout.script_pubkey.to_hex_string(), txout.value.to_sat()))
+        .collect();
+
+    // The change output comes last.
+    assert_eq!(outputs.len(), 5);
+    assert_eq!(
+        outputs[..4],
+        [
+            ("6a01aa".to_string(), 0),
+            (recipient.clone(), 10_000),
+            ("6a01bb".to_string(), 0),
+            (recipient, 20_000),
+        ]
+    );
+}
+
+#[test]
+fn test_set_recipients_replaces_recipients_and_keeps_data() {
+    let wallet = Arc::new(funded_wallet());
+    let script = wallet
+        .next_unused_address(KeychainKind::External)
+        .address
+        .script_pubkey();
+    let recipient = script.0.to_hex_string();
+
+    let psbt = TxBuilder::new()
+        .add_recipient(&script, Arc::new(Amount::from_sat(10_000)))
+        .add_data(vec![0xaa])
+        .set_recipients(vec![ScriptAmount {
+            script: script.clone(),
+            amount: Arc::new(Amount::from_sat(20_000)),
+        }])
+        .add_data(vec![0xbb])
+        .ordering(TxOrdering::Untouched)
+        .finish(&wallet)
+        .unwrap();
+
+    let locked = psbt.0.lock().unwrap();
+    let outputs: Vec<(String, u64)> = locked
+        .unsigned_tx
+        .output
+        .iter()
+        .map(|txout| (txout.script_pubkey.to_hex_string(), txout.value.to_sat()))
+        .collect();
+
+    // The change output comes last.
+    assert_eq!(outputs.len(), 4);
+    assert_eq!(
+        outputs[..3],
+        [
+            ("6a01aa".to_string(), 0),
+            (recipient, 20_000),
+            ("6a01bb".to_string(), 0),
+        ]
+    );
 }
