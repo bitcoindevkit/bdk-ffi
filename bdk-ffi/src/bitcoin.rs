@@ -1461,7 +1461,11 @@ impl Psbt {
     /// that was extracted. These can be extracted from the Errors in order to recover.
     /// See the error documentation for info on the variants. In general, it covers large fees.
     pub fn extract_tx(&self) -> Result<Arc<Transaction>, ExtractTxError> {
-        let tx: BdkTransaction = self.0.lock().unwrap().clone().extract_tx()?;
+        let psbt = self.0.lock().unwrap().clone();
+        if out_of_range_non_witness_utxo(&psbt).is_some() {
+            return Err(ExtractTxError::MissingInputValue);
+        }
+        let tx: BdkTransaction = psbt.extract_tx()?;
         let transaction: Transaction = tx.into();
         Ok(Arc::new(transaction))
     }
@@ -1475,12 +1479,11 @@ impl Psbt {
         &self,
         max_fee_rate: Arc<FeeRate>,
     ) -> Result<Arc<Transaction>, ExtractTxError> {
-        let tx: BdkTransaction = self
-            .0
-            .lock()
-            .unwrap()
-            .clone()
-            .extract_tx_with_fee_rate_limit(max_fee_rate.0)?;
+        let psbt = self.0.lock().unwrap().clone();
+        if out_of_range_non_witness_utxo(&psbt).is_some() {
+            return Err(ExtractTxError::MissingInputValue);
+        }
+        let tx: BdkTransaction = psbt.extract_tx_with_fee_rate_limit(max_fee_rate.0)?;
         let transaction: Transaction = tx.into();
         Ok(Arc::new(transaction))
     }
@@ -1531,8 +1534,21 @@ impl Psbt {
     ///
     /// whether the finalization was successful or not.
     pub fn finalize(&self) -> FinalizedPsbtResult {
+        let psbt = self.0.lock().unwrap().clone();
+        if let Some(index) = out_of_range_non_witness_utxo(&psbt) {
+            return FinalizedPsbtResult {
+                psbt: Arc::new(psbt.into()),
+                could_finalize: false,
+                errors: Some(vec![PsbtFinalizeError::InputError {
+                    reason:
+                        "the non_witness_utxo has no output at the input's previous_output.vout"
+                            .to_string(),
+                    index: index as u32,
+                }]),
+            };
+        }
         let curve = Secp256k1::verification_only();
-        let finalized = self.0.lock().unwrap().clone().finalize(&curve);
+        let finalized = psbt.finalize(&curve);
         match finalized {
             Ok(psbt) => FinalizedPsbtResult {
                 psbt: Arc::new(psbt.into()),
@@ -1637,6 +1653,22 @@ impl Psbt {
             errors,
         })
     }
+}
+
+/// Returns the index of the first input that has only a `non_witness_utxo` and whose
+/// `previous_output.vout` is not an output of it. `bitcoin` and `miniscript` index into the
+/// outputs without a check on some paths (`extract_tx`, `finalize`) and panic (#1180).
+fn out_of_range_non_witness_utxo(psbt: &BdkPsbt) -> Option<usize> {
+    psbt.inputs
+        .iter()
+        .zip(&psbt.unsigned_tx.input)
+        .position(|(input, tx_in)| {
+            input.witness_utxo.is_none()
+                && input
+                    .non_witness_utxo
+                    .as_ref()
+                    .is_some_and(|prev| prev.output.len() <= tx_in.previous_output.vout as usize)
+        })
 }
 
 impl From<BdkPsbt> for Psbt {
