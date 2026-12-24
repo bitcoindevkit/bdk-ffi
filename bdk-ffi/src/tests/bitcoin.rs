@@ -860,3 +860,65 @@ fn sample_psbt_taproot() -> Psbt {
     Psbt::new("cHNidP8BAH0CAAAAARblbcPN67JMY1pAsqbkYuqfh+OffiMD1PXBKuohxHUhAAAAAAD9////AkQRAAAAAAAAFgAU1Wm3y8dhQ9k1IXoe7Tu4/Vh4e2wVv/UFAAAAACJRILJL6QjSVc9B74yO2wV9qJ1D2HkxpgKV/LRX3dOOV+uMOAMAAAABASsA4fUFAAAAACJRIMSkYUKwqnaNBsaJxcZ1MKFYDd+ZEmqOaLTAGheYLSWeQRQZmDg8WRPva5p6l4cMrRyqdLSCYC74Gk1Mn1aimc9eDHAZu3+0gymYN/cLd5pvviwpc9YiW6HwxS7yCJ5umnS6QFa6MEJrll8dUVdGve8T2Q7nNfN27yTe0dWHAMEL4AvvpJddyZugvr1WuK5CfNdNvHUfuHsWalE8dXsM2XYvy4UiFcEZmDg8WRPva5p6l4cMrRyqdLSCYC74Gk1Mn1aimc9eDGkgGZg4PFkT72uaepeHDK0cqnS0gmAu+BpNTJ9WopnPXgysIGzdf1E91bpWIz3gwC+dFe5OS1a+SUQsP12wvvnaryY4uiCU7qCfqcnKJ7j6aL4hZr1iSn3Rrt04wcmnQwovyqPzWbpSnMAhFhmYODxZE+9rmnqXhwytHKp0tIJgLvgaTUyfVqKZz14MOQFwGbt/tIMpmDf3C3eab74sKXPWIluh8MUu8giebpp0ur6IapxWAACAAQAAgAAAAIAAAAAAAAAAACEWbN1/UT3VulYjPeDAL50V7k5LVr5JRCw/XbC++dqvJjg5AXAZu3+0gymYN/cLd5pvviwpc9YiW6HwxS7yCJ5umnS6WyNan1YAAIABAACAAAAAgAAAAAAAAAAAIRaU7qCfqcnKJ7j6aL4hZr1iSn3Rrt04wcmnQwovyqPzWTkBcBm7f7SDKZg39wt3mm++LClz1iJbofDFLvIInm6adLqsWpreVgAAgAEAAIAAAACAAAAAAAAAAAABFyAZmDg8WRPva5p6l4cMrRyqdLSCYC74Gk1Mn1aimc9eDAEYIHAZu3+0gymYN/cLd5pvviwpc9YiW6HwxS7yCJ5umnS6AAABBSAPfhtK8HCFezfCA8h1mRW3y5fvmffT2cUetRZ5HNtxRQEGawDAaCAPfhtK8HCFezfCA8h1mRW3y5fvmffT2cUetRZ5HNtxRawgoldONDrkvO54wrBh5Qjl6Be/p9isWgfyCsmznpkz3yC6IEANRlfXX/azlrWcSW9h4l1NL+SJx5Knd2gvMmVTh8vKulKcIQcPfhtK8HCFezfCA8h1mRW3y5fvmffT2cUetRZ5HNtxRTkBpcxekxLSoIeHxll9cboAcz0LEzV6rJUs5LlRnHL/wsW+iGqcVgAAgAEAAIAAAACAAQAAAAAAAAAhB0ANRlfXX/azlrWcSW9h4l1NL+SJx5Knd2gvMmVTh8vKOQGlzF6TEtKgh4fGWX1xugBzPQsTNXqslSzkuVGccv/Cxaxamt5WAACAAQAAgAAAAIABAAAAAAAAACEHoldONDrkvO54wrBh5Qjl6Be/p9isWgfyCsmznpkz3yA5AaXMXpMS0qCHh8ZZfXG6AHM9CxM1eqyVLOS5UZxy/8LFWyNan1YAAIABAACAAAAAgAEAAAAAAAAAAA==".to_string())
         .unwrap()
 }
+
+/// A PSBT whose only input has a `non_witness_utxo` with fewer outputs than the input's
+/// `previous_output.vout` and no `witness_utxo` (#1180).
+fn psbt_with_out_of_range_non_witness_utxo() -> Psbt {
+    use bdk_wallet::bitcoin::{
+        absolute, hashes::Hash, psbt::Psbt as BdkPsbt, transaction, Amount, OutPoint, ScriptBuf,
+        Transaction as BdkTransaction, TxIn, TxOut, Txid,
+    };
+
+    let tx = BdkTransaction {
+        version: transaction::Version::TWO,
+        lock_time: absolute::LockTime::ZERO,
+        input: vec![TxIn {
+            previous_output: OutPoint::new(Txid::hash(b"x"), 5),
+            ..Default::default()
+        }],
+        output: vec![TxOut {
+            value: Amount::from_sat(1000),
+            script_pubkey: ScriptBuf::new(),
+        }],
+    };
+    let mut psbt = BdkPsbt::from_unsigned_tx(tx).unwrap();
+    psbt.inputs[0].non_witness_utxo = Some(BdkTransaction {
+        version: transaction::Version::TWO,
+        lock_time: absolute::LockTime::ZERO,
+        input: vec![],
+        output: vec![],
+    });
+    Psbt::new(psbt.to_string()).unwrap()
+}
+
+#[test]
+fn test_psbt_with_out_of_range_non_witness_utxo_returns_errors() {
+    use crate::error::{ExtractTxError, PsbtFinalizeError};
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+
+    let psbt = psbt_with_out_of_range_non_witness_utxo();
+    let result = catch_unwind(AssertUnwindSafe(|| psbt.extract_tx()));
+    assert!(matches!(result, Ok(Err(ExtractTxError::MissingInputValue))));
+
+    let psbt = psbt_with_out_of_range_non_witness_utxo();
+    let max_fee_rate = Arc::new(FeeRate::from_sat_per_vb(1000).unwrap());
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        psbt.extract_tx_with_fee_rate_limit(max_fee_rate.clone())
+    }));
+    assert!(matches!(result, Ok(Err(ExtractTxError::MissingInputValue))));
+
+    let psbt = psbt_with_out_of_range_non_witness_utxo();
+    let finalized =
+        catch_unwind(AssertUnwindSafe(|| psbt.finalize())).expect("finalize must not panic");
+    assert!(!finalized.could_finalize);
+    let errors = finalized
+        .errors
+        .expect("finalize must report the invalid input");
+    assert!(matches!(
+        errors.as_slice(),
+        [PsbtFinalizeError::InputError { index: 0, .. }]
+    ));
+
+    // The PSBT stays usable: its mutex is not poisoned.
+    assert!(psbt.fee().is_err());
+}
