@@ -669,3 +669,26 @@ fn test_add_data_with_empty_payload_creates_an_op_return_output() {
 
     assert_eq!(payloads, ["6a00"]);
 }
+
+#[test]
+fn test_wallet_usable_after_panic_while_locked() {
+    let persister = Arc::new(Persister::new_in_memory().unwrap());
+    let wallet = Wallet::new(
+        external_descriptor(),
+        internal_descriptor(),
+        Network::Signet,
+        persister.clone(),
+        25,
+    )
+    .unwrap();
+
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _guard = wallet.get_wallet();
+        panic!("panic while holding the wallet lock");
+    }));
+    assert!(result.is_err());
+
+    let address = wallet.reveal_next_address(KeychainKind::External);
+    assert_eq!(address.address.to_string(), EXPECTED_FIRST_ADDRESS);
+    assert!(wallet.persist(persister).is_ok());
+}

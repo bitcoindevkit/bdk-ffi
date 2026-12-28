@@ -76,10 +76,10 @@ impl Persister {
     pub fn get_pre_v1_wallet_keychains(
         &self,
     ) -> Result<Vec<PreV1WalletKeychain>, PreV1MigrationError> {
-        let mut lock = self.inner.lock().unwrap();
+        let mut lock = crate::lock(&self.inner);
         match lock.deref_mut() {
             PersistenceType::Sql(ref conn) => {
-                let mut conn_lock = conn.lock().unwrap();
+                let mut conn_lock = crate::lock(conn);
                 bdk_get_pre_v1_wallet_keychains(conn_lock.deref_mut())
                     .map(|keychains| keychains.into_iter().map(Into::into).collect())
                     .map_err(Into::into)
@@ -105,7 +105,7 @@ impl WalletPersister for PersistenceType {
     fn initialize(persister: &mut Self) -> Result<bdk_wallet::ChangeSet, Self::Error> {
         match persister {
             PersistenceType::Sql(ref conn) => {
-                let mut lock = conn.lock().unwrap();
+                let mut lock = crate::lock(conn);
                 let deref = lock.deref_mut();
                 Ok(BdkConnection::initialize(deref)?)
             }
@@ -118,7 +118,7 @@ impl WalletPersister for PersistenceType {
     fn persist(persister: &mut Self, changeset: &bdk_wallet::ChangeSet) -> Result<(), Self::Error> {
         match persister {
             PersistenceType::Sql(ref conn) => {
-                let mut lock = conn.lock().unwrap();
+                let mut lock = crate::lock(conn);
                 let deref = lock.deref_mut();
                 Ok(BdkConnection::persist(deref, changeset)?)
             }

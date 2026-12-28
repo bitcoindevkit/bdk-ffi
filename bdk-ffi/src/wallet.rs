@@ -155,7 +155,7 @@ impl Wallet {
     ) -> Result<Self, CreateWithPersistError> {
         let descriptor = descriptor.to_string_with_secret();
         let change_descriptor = change_descriptor.to_string_with_secret();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::create(descriptor, change_descriptor).network(network);
@@ -214,7 +214,7 @@ impl Wallet {
         params: CreateParams,
     ) -> Result<Self, CreateWithPersistError> {
         let descriptor = descriptor.to_string_with_secret();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::create_single(descriptor).network(network);
@@ -269,7 +269,7 @@ impl Wallet {
         params: CreateParams,
     ) -> Result<Self, CreateWithPersistError> {
         let descriptor = two_path_descriptor.to_string_with_secret();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::create_from_two_path_descriptor(descriptor).network(network);
@@ -315,7 +315,7 @@ impl Wallet {
     ) -> Result<Wallet, LoadWithPersistError> {
         let descriptor = descriptor.to_string_with_secret();
         let change_descriptor = change_descriptor.to_string_with_secret();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::load()
@@ -367,7 +367,7 @@ impl Wallet {
         params: LoadParams,
     ) -> Result<Wallet, LoadWithPersistError> {
         let descriptor = two_path_descriptor.to_string();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::load().two_path_descriptor(descriptor);
@@ -406,7 +406,7 @@ impl Wallet {
         params: LoadParams,
     ) -> Result<Wallet, LoadWithPersistError> {
         let descriptor = descriptor.to_string_with_secret();
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
 
         let bdk_params = BdkWallet::load()
@@ -698,7 +698,7 @@ impl Wallet {
         psbt: Arc<Psbt>,
         sign_options: Option<SignOptions>,
     ) -> Result<bool, SignerError> {
-        let mut psbt = psbt.0.lock().unwrap();
+        let mut psbt = crate::lock(&psbt.0);
         let bdk_sign_options: BdkSignOptions = match sign_options {
             Some(sign_options) => BdkSignOptions::from(sign_options),
             None => BdkSignOptions::default(),
@@ -727,7 +727,7 @@ impl Wallet {
         signers: Vec<Arc<SignersContainer>>,
         sign_options: Option<SignOptions>,
     ) -> Result<bool, SignerError> {
-        let mut psbt = psbt.0.lock().unwrap();
+        let mut psbt = crate::lock(&psbt.0);
         let bdk_sign_options: BdkSignOptions = match sign_options {
             Some(sign_options) => BdkSignOptions::from(sign_options),
             None => BdkSignOptions::default(),
@@ -758,7 +758,7 @@ impl Wallet {
         psbt: Arc<Psbt>,
         sign_options: Option<SignOptions>,
     ) -> Result<bool, SignerError> {
-        let mut psbt = psbt.0.lock().unwrap();
+        let mut psbt = crate::lock(&psbt.0);
         let bdk_sign_options: BdkSignOptions = match sign_options {
             Some(sign_options) => BdkSignOptions::from(sign_options),
             None => BdkSignOptions::default(),
@@ -785,7 +785,7 @@ impl Wallet {
         &self,
         psbt: Arc<Psbt>,
     ) -> Result<FinalizePsbtOutcome, FinalizePsbtError> {
-        let mut psbt = psbt.0.lock().unwrap();
+        let mut psbt = crate::lock(&psbt.0);
         self.get_wallet()
             .try_finalize_psbt(&mut psbt)
             .map(FinalizePsbtOutcome::from)
@@ -1029,7 +1029,7 @@ impl Wallet {
     ///
     /// If the persister errors, the staged changes will not be cleared.
     pub fn persist(&self, persister: Arc<Persister>) -> Result<bool, PersistenceError> {
-        let mut persist_lock = persister.inner.lock().unwrap();
+        let mut persist_lock = crate::lock(&persister.inner);
         let deref = persist_lock.deref_mut();
         self.get_wallet()
             .persist(deref)
@@ -1084,7 +1084,7 @@ impl Wallet {
 
 impl Wallet {
     pub(crate) fn get_wallet(&self) -> MutexGuard<'_, PersistedWallet<PersistenceType>> {
-        self.inner_mutex.lock().expect("wallet")
+        crate::lock(&self.inner_mutex)
     }
 }
 
