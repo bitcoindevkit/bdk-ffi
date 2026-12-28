@@ -344,11 +344,7 @@ impl CbfClient {
         &self,
         blockhash: Arc<BlockHash>,
     ) -> Result<Arc<FeeRate>, CbfError> {
-        let fee_rate = self
-            .sender
-            .average_fee_rate(blockhash.0)
-            .await
-            .map_err(|_| CbfError::NodeStopped)?;
+        let fee_rate = self.sender.average_fee_rate(blockhash.0).await?;
         Ok(Arc::new(fee_rate.into()))
     }
 
