@@ -1,10 +1,12 @@
 use crate::bitcoin::{
-    Address, AddressData, ControlBlock, FeeRate, Input, Key, Network, NetworkKind, ProprietaryKey,
-    Psbt, Script, TapScriptEntry, Transaction,
+    Address, AddressData, Block, ChildNumber, ControlBlock, FeeRate, Input, Key, KeySource,
+    Network, NetworkKind, OutPoint, ProprietaryKey, Psbt, Script, TapScriptEntry, Transaction,
 };
 use crate::descriptor::Descriptor;
 use crate::error::{AddForeignUtxoError, PsbtSignError, TransactionError};
+use crate::keys::DerivationPath;
 use bdk_electrum::bdk_core::bitcoin::hex::DisplayHex;
+use bdk_wallet::bitcoin::bip32::ChildNumber as BdkChildNumber;
 use bdk_wallet::bitcoin::psbt::Input as BdkInput;
 use std::collections::HashMap;
 use std::convert::TryFrom;
@@ -844,6 +846,62 @@ fn test_psbt_sign_without_secret_keys_errors() {
         psbt.sign(vec![Arc::new(public)]),
         Err(PsbtSignError::NoSecretKeys)
     ));
+}
+
+#[test]
+fn test_outpoint_display_matches_rust_bitcoin() {
+    let bdk_outpoint = "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b:1"
+        .parse::<bdk_wallet::bitcoin::OutPoint>()
+        .unwrap();
+    let outpoint = OutPoint::from(bdk_outpoint);
+
+    assert_eq!(outpoint.to_string(), bdk_outpoint.to_string());
+    assert_eq!(
+        outpoint.to_string(),
+        "4a5e1e4baab89f3a32518a88c31bc87f618f76673e2cc77ab2127b7afdeda33b:1"
+    );
+    assert!(format!("{outpoint:?}").ends_with("vout: 1 }"));
+}
+
+#[test]
+fn test_child_number_display_uses_bip32_notation() {
+    let normal = ChildNumber::Normal { index: 5 };
+    let hardened = ChildNumber::Hardened { index: 84 };
+
+    assert_eq!(normal.to_string(), "5");
+    assert_eq!(hardened.to_string(), "84'");
+    assert_eq!(
+        hardened.to_string(),
+        BdkChildNumber::try_from(hardened).unwrap().to_string()
+    );
+    assert_eq!(format!("{hardened:?}"), "Hardened { index: 84 }");
+}
+
+#[test]
+fn test_key_source_display_uses_key_origin_form() {
+    let key_source = KeySource {
+        fingerprint: "d34db33f".to_string(),
+        path: Arc::new(DerivationPath::new("m/84h/0h/0h".to_string()).unwrap()),
+    };
+    assert_eq!(key_source.to_string(), "[d34db33f/84'/0'/0']");
+
+    let master = KeySource {
+        fingerprint: "d34db33f".to_string(),
+        path: Arc::new(DerivationPath::new("m".to_string()).unwrap()),
+    };
+    assert_eq!(master.to_string(), "[d34db33f]");
+}
+
+#[test]
+fn test_header_debug_shows_fields() {
+    let block = Block::from(bdk_wallet::bitcoin::constants::genesis_block(
+        Network::Bitcoin,
+    ));
+    let debug = format!("{:?}", block.header);
+
+    assert!(debug.starts_with("Header { version: 1, prev_blockhash: "));
+    assert!(debug.contains("time: 1231006505"));
+    assert!(debug.ends_with("nonce: 2083236893 }"));
 }
 
 fn sample_psbt() -> Psbt {

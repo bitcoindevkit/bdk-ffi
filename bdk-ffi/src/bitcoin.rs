@@ -65,11 +65,18 @@ pub enum NetworkKind {
 
 /// A reference to an unspent output by TXID and output index.
 #[derive(Debug, Clone, Eq, PartialEq, std::hash::Hash, uniffi:: Record)]
+#[uniffi::export(Debug, Display)]
 pub struct OutPoint {
     /// The transaction.
     pub txid: Arc<Txid>,
     /// The index of the output in the transaction.
     pub vout: u32,
+}
+
+impl Display for OutPoint {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}:{}", self.txid, self.vout)
+    }
 }
 
 impl From<&BdkOutPoint> for OutPoint {
@@ -290,7 +297,8 @@ impl Display for Script {
 /// Bitcoin block header.
 /// Contains all the block’s information except the actual transactions, but including a root of a merkle tree
 /// committing to all transactions in the block.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Header {
     /// Block version, now repurposed for soft fork signalling.
     pub version: i32,
@@ -321,7 +329,8 @@ impl From<BdkHeader> for Header {
 
 /// Bitcoin block.
 /// A collection of transactions with an attached proof of work.
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Block {
     pub header: Header,
     pub txdata: Vec<Arc<Transaction>>,
@@ -342,6 +351,7 @@ impl From<BdkBlock> for Block {
 
 /// The type of address.
 #[derive(Debug, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum AddressData {
     /// Legacy.
     P2pkh { pubkey_hash: String },
@@ -353,6 +363,7 @@ pub enum AddressData {
 
 /// The version and program of a Segwit address.
 #[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct WitnessProgram {
     /// Version. For example 1 for Taproot.
     pub version: u8,
@@ -587,6 +598,7 @@ impl Display for Transaction {
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TapScriptEntry {
     /// script (reuse existing `Script` FFI type)
     pub script: Arc<Script>,
@@ -595,6 +607,7 @@ pub struct TapScriptEntry {
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TapKeyOrigin {
     /// leaf hashes as hex strings
     pub tap_leaf_hashes: Vec<String>,
@@ -603,6 +616,7 @@ pub struct TapKeyOrigin {
 }
 
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug, Display)]
 pub struct KeySource {
     /// A fingerprint
     pub fingerprint: String,
@@ -610,7 +624,19 @@ pub struct KeySource {
     pub path: Arc<DerivationPath>,
 }
 
+// Same key origin form that descriptors use, e.g. `[d34db33f/84'/0'/0']`.
+impl Display for KeySource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "[{}", self.fingerprint)?;
+        for child in &self.path.0 {
+            write!(f, "/{child}")?;
+        }
+        f.write_str("]")
+    }
+}
+
 #[derive(Clone, Debug, Hash, Eq, PartialEq, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Key {
     /// The type of this PSBT key.
     pub type_value: u8,
@@ -620,6 +646,7 @@ pub struct Key {
 }
 
 #[derive(Clone, Debug, Hash, Eq, PartialEq, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ProprietaryKey {
     /// Proprietary type prefix used for grouping together keys under some
     /// application and avoid namespace collision
@@ -631,6 +658,7 @@ pub struct ProprietaryKey {
 }
 
 #[derive(Clone, Debug, Hash, Eq, PartialEq, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct ControlBlock {
     /// The internal key.
     pub internal_key: Vec<u8>,
@@ -643,6 +671,7 @@ pub struct ControlBlock {
 }
 
 #[derive(Clone, Debug, Hash, Eq, PartialEq, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TapScriptSigKey {
     /// An x-only public key, used for verification of Taproot signatures and serialized according to BIP-340.
     pub xonly_pubkey: String,
@@ -653,6 +682,7 @@ pub struct TapScriptSigKey {
 
 /// A key-value map for an input of the corresponding index in the unsigned transaction.
 #[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Input {
     /// The non-witness transaction this input spends from. Should only be
     /// `Option::Some` for inputs which spend non-segwit outputs or
@@ -1315,6 +1345,7 @@ impl Display for NodeInfo {
 /// A key-value map for an output of the corresponding index in the unsigned
 /// transaction.
 #[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Output {
     /// The redeem script for this output.
     pub redeem_script: Option<Arc<Script>>,
@@ -1414,7 +1445,7 @@ impl From<&BdkOutput> for Output {
 }
 
 /// A Partially Signed Transaction.
-#[derive(uniffi::Object)]
+#[derive(Debug, uniffi::Object)]
 #[uniffi::export(Display)]
 pub struct Psbt(pub(crate) Mutex<BdkPsbt>);
 
@@ -1651,7 +1682,8 @@ impl Display for Psbt {
     }
 }
 
-#[derive(uniffi::Record)]
+#[derive(Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct FinalizedPsbtResult {
     pub psbt: Arc<Psbt>,
     pub could_finalize: bool,
@@ -1660,6 +1692,7 @@ pub struct FinalizedPsbtResult {
 
 /// A transcation input.
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TxIn {
     /// A pointer to the previous output this input spends from.
     pub previous_output: OutPoint,
@@ -1693,6 +1726,7 @@ impl From<&BdkTxIn> for TxIn {
 ///
 /// An output that is not yet spent by an input is called Unspent Transaction Output ("UTXO").
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct TxOut {
     /// The value of the output, in satoshis.
     pub value: Arc<Amount>,
@@ -1747,7 +1781,8 @@ impl Display for PsbtSignResult {
 }
 
 /// A child number in a derivation path
-#[derive(Copy, Clone, uniffi::Enum)]
+#[derive(Copy, Clone, Debug, uniffi::Enum)]
+#[uniffi::export(Debug, Display)]
 pub enum ChildNumber {
     /// Non-hardened key
     Normal {
@@ -1759,6 +1794,15 @@ pub enum ChildNumber {
         /// Key index, within [0, 2^31 - 1]
         index: u32,
     },
+}
+
+impl Display for ChildNumber {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ChildNumber::Normal { index } => write!(f, "{index}"),
+            ChildNumber::Hardened { index } => write!(f, "{index}'"),
+        }
+    }
 }
 
 impl From<BdkChildNumber> for ChildNumber {

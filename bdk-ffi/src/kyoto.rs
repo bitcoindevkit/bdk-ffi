@@ -410,6 +410,7 @@ impl CbfClient {
 
 /// A log message from the node.
 #[derive(Debug, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum Info {
     /// All the required connections have been met. This is subject to change.
     ConnectionsMet,
@@ -440,6 +441,7 @@ impl From<bdk_kyoto::Info> for Info {
 
 /// Warnings a node may issue while running.
 #[derive(Debug, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum Warning {
     /// The node is looking for connections to peers.
     NeedConnections,
@@ -495,6 +497,7 @@ impl From<Warn> for Warning {
 /// Sync a wallet from the last known block hash, start a new wallet, or recover a wallet from a
 /// specified recovery point.
 #[derive(Debug, Clone, Default, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum ScanType {
     /// Sync an existing wallet from the last stored chain checkpoint.
     #[default]
@@ -512,6 +515,7 @@ pub enum ScanType {
 }
 
 #[derive(Debug, Clone, Default, uniffi::Enum)]
+#[uniffi::export(Debug)]
 pub enum RecoveryPoint {
     GenesisBlock,
     #[default]
@@ -523,7 +527,8 @@ pub enum RecoveryPoint {
 }
 
 /// A peer to connect to over the Bitcoin peer-to-peer network.
-#[derive(Clone, uniffi::Record)]
+#[derive(Clone, Debug, uniffi::Record)]
+#[uniffi::export(Debug)]
 pub struct Peer {
     /// The IP address to reach the node.
     pub address: Arc<IpAddress>,
@@ -570,11 +575,18 @@ impl IpAddress {
 /// A proxy to route network traffic, most likely through a Tor daemon. Normally this proxy is
 /// exposed at 127.0.0.1:9050.
 #[derive(Debug, Clone, uniffi::Record)]
+#[uniffi::export(Debug, Display)]
 pub struct Socks5Proxy {
     /// The IP address, likely `127.0.0.1`
     pub address: Arc<IpAddress>,
     /// The listening port, likely `9050`
     pub port: u16,
+}
+
+impl core::fmt::Display for Socks5Proxy {
+    fn fmt(&self, f: &mut core::fmt::Formatter) -> core::fmt::Result {
+        write!(f, "{}", SocketAddr::new(self.address.inner, self.port))
+    }
 }
 
 impl From<Peer> for TrustedPeer {
@@ -619,7 +631,7 @@ impl DisplayExt for RejectReason {
 
 #[cfg(test)]
 mod tests {
-    use super::CbfNode;
+    use super::{CbfNode, Info, IpAddress, Socks5Proxy};
     use std::sync::{Arc, Mutex};
 
     #[test]
@@ -629,5 +641,26 @@ mod tests {
         });
 
         node.run();
+    }
+
+    #[test]
+    fn socks5_proxy_displays_as_socket_address() {
+        let ipv4 = Socks5Proxy {
+            address: Arc::new(IpAddress::from_ipv4(127, 0, 0, 1)),
+            port: 9050,
+        };
+        assert_eq!(ipv4.to_string(), "127.0.0.1:9050");
+
+        let ipv6 = Socks5Proxy {
+            address: Arc::new(IpAddress::from_ipv6(0, 0, 0, 0, 0, 0, 0, 1)),
+            port: 9050,
+        };
+        assert_eq!(ipv6.to_string(), "[::1]:9050");
+    }
+
+    #[test]
+    fn info_debug_shows_variant_and_data() {
+        let info = Info::NewChainHeight { height: 840_000 };
+        assert_eq!(format!("{info:?}"), "NewChainHeight { height: 840000 }");
     }
 }
